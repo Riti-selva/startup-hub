@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Startup Hub</title>
+<style>
+body{
+    margin:0;
+    font-family:Segoe UI;
+    background:linear-gradient(135deg,#3a6186,#89253e);
+    color:white;
+    text-align:center;
+}
+h1{margin-top:20px;}
+button{
+    padding:10px 15px;
+    margin:8px;
+    border:none;
+    border-radius:8px;
+    cursor:pointer;
+    background:#fff;
+    color:#333;
+    font-weight:bold;
+}
+button:hover{opacity:0.8;}
+.card{
+    background:white;
+    color:#333;
+    width:420px;
+    margin:20px auto;
+    padding:20px;
+    border-radius:15px;
+    box-shadow:0 10px 25px rgba(0,0,0,0.3);
+}
+input,textarea,select{
+    width:90%;
+    padding:10px;
+    margin:8px 0;
+    border-radius:8px;
+    border:1px solid #ccc;
+}
+.hidden{display:none;}
+.ideaBox{
+    background:white;
+    color:#333;
+    width:450px;
+    margin:15px auto;
+    padding:15px;
+    border-radius:12px;
+    text-align:left;
+}
+</style>
+</head>
+<body>
+
+<h1>🚀 Startup Hub</h1>
+
+<div id="auth">
+<div class="card">
+<h2>Register</h2>
+<input id="rName" placeholder="Name">
+<input id="rEmail" placeholder="Email">
+<input id="rPass" type="password" placeholder="Password">
+<button onclick="register()">Register</button>
+</div>
+
+<div class="card">
+<h2>Login</h2>
+<input id="lEmail" placeholder="Email">
+<input id="lPass" type="password" placeholder="Password">
+<button onclick="login()">Login</button>
+</div>
+</div>
+
+<div id="dashboard" class="hidden">
+
+<button onclick="showSection('idea')">💡 Share Idea (Investors)</button>
+<button onclick="showSection('partner')">🤝 Look for Partner</button>
+<button onclick="showSection('explore')">🌍 Explore Ideas</button>
+<button onclick="showSection('contact')">✉️ Contact Us</button>
+<button onclick="logout()">Logout</button>
+
+<!-- Share Idea Section -->
+<div id="ideaSection" class="hidden card">
+<h2>Share Idea for Investors</h2>
+<input id="ideaTitle" placeholder="Idea Title">
+<textarea id="ideaDesc" placeholder="Description"></textarea>
+<input id="ideaCost" placeholder="Estimated Cost">
+<button onclick="submitIdea()">Submit</button>
+<div id="investorResult"></div>
+</div>
+
+<!-- Partner Section -->
+<div id="partnerSection" class="hidden card">
+<h2>Post Partnership Request</h2>
+<input id="pTitle" placeholder="Idea Title">
+<textarea id="pDesc" placeholder="Description"></textarea>
+<input id="pSkills" placeholder="Skills Needed">
+<select id="pType">
+<option value="">Select Partnership Type</option>
+<option>Co-Founder</option>
+<option>Technical Partner</option>
+<option>Investor Partner</option>
+<option>Marketing Partner</option>
+</select>
+<button onclick="postPartner()">Post</button>
+</div>
+
+<!-- Explore Section -->
+<div id="exploreSection" class="hidden">
+<h2>Community Ideas</h2>
+<div id="ideaList"></div>
+</div>
+
+<!-- Contact Section -->
+<div id="contactSection" class="hidden card">
+<h2>Contact Us / Help Us Improve</h2>
+<input id="cName" placeholder="Your Name">
+<input id="cEmail" placeholder="Your Email">
+<textarea id="cMessage" placeholder="Your Feedback / Suggestions"></textarea>
+<button onclick="submitContact()">Submit</button>
+<div id="contactResult"></div>
+</div>
+
+</div>
+
+<script>
+// Users, Ideas, Partners, Contacts
+let users = JSON.parse(localStorage.getItem("users")) || [];
+let ideas = JSON.parse(localStorage.getItem("ideas")) || [];
+let partners = JSON.parse(localStorage.getItem("partners")) || [];
+let contacts = JSON.parse(localStorage.getItem("contacts")) || [];
+let currentUser = null;
+
+// Investors
+let investors = [
+    "Angel Capital Group",
+    "Future Tech Ventures",
+    "Global Startup Fund",
+    "Innovation Equity"
+];
+
+// Preload realistic example ideas if none exist
+if(ideas.length === 0){
+    ideas = [
+        {
+            owner: "Aarav Sharma",
+            title: "Green Energy Hub",
+            desc: "Solar-powered charging stations for electric vehicles across the city.",
+            cost: "$120,000",
+            investor: "Future Tech Ventures",
+            funding: "$350,000"
+        },
+        {
+            owner: "Lina Patel",
+            title: "Smart Learning App",
+            desc: "AI-based personalized learning platform for K-12 students.",
+            cost: "$60,000",
+            investor: "Global Startup Fund",
+            funding: "$200,000"
+        },
+        {
+            owner: "Mohammed Khan",
+            title: "Urban Garden Kits",
+            desc: "Compact home gardening kits for urban apartments with IoT sensors.",
+            cost: "$25,000",
+            investor: "Innovation Equity",
+            funding: "$100,000"
+        },
+        {
+            owner: "Sofia Mehta",
+            title: "EcoFriendly Packaging",
+            desc: "100% biodegradable packaging solutions for e-commerce businesses.",
+            cost: "$40,000",
+            investor: "Angel Capital Group",
+            funding: "$120,000"
+        },
+        {
+            owner: "Rohan Desai",
+            title: "AI Health Monitor",
+            desc: "Wearable device that tracks vital signs and gives health alerts in real-time.",
+            cost: "$75,000",
+            investor: "Future Tech Ventures",
+            funding: "$250,000"
+        }
+    ];
+    localStorage.setItem("ideas", JSON.stringify(ideas));
+}
+
+// Authentication
+async function register() {
+    if(!rName.value || !rEmail.value || !rPass.value) { 
+        alert("Please fill all fields"); 
+        return; 
+    }
+
+    let newUser = {
+        name: rName.value,
+        email: rEmail.value,
+        pass: rPass.value
+    };
+
+    try {
+        const response = await fetch('http://localhost:3000/api/register', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(newUser)
+        });
+
+        if (response.ok) {
+            alert("Registered Successfully on the Server!");
+            // Clear inputs
+            rName.value = ""; rEmail.value = ""; rPass.value = "";
+        } else {
+            alert("Registration failed. Email might already exist.");
+        }
+    } catch (error) {
+        alert("Server is not connected.");
+    }
+}
+async function login() {
+    let credentials = {
+        email: lEmail.value,
+        pass: lPass.value
+    };
+
+    try {
+        const response = await fetch('http://localhost:3000/api/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(credentials)
+        });
+
+        if (response.ok) {
+            currentUser = await response.json(); // Server sends back the user object
+            auth.classList.add("hidden");
+            dashboard.classList.remove("hidden");
+            loadIdeas();
+        } else {
+            alert("Invalid Email or Password");
+        }
+    } catch (error) {
+        alert("Could not connect to the login server.");
+    }
+}
+function logout(){
+    currentUser=null;
+    dashboard.classList.add("hidden");
+    auth.classList.remove("hidden");
+}
+
+// Section switching
+function showSection(section){
+    ideaSection.classList.add("hidden");
+    partnerSection.classList.add("hidden");
+    exploreSection.classList.add("hidden");
+    contactSection.classList.add("hidden");
+    if(section==="idea") ideaSection.classList.remove("hidden");
+    if(section==="partner") partnerSection.classList.remove("hidden");
+    if(section==="explore") exploreSection.classList.remove("hidden");
+    if(section==="contact") contactSection.classList.remove("hidden");
+}
+
+async function submitIdea() {
+    // 1. Collect data from the UI
+    let title = ideaTitle.value || "Innovative Startup Idea";
+    let desc = ideaDesc.value || "An innovative idea to transform industries.";
+    let cost = ideaCost.value || "$10,000";
+
+    let newIdea = {
+        owner: currentUser.name,
+        title: title,
+        desc: desc,
+        cost: cost
+    };
+
+    // 2. Send it to the Backend
+    try {
+        const response = await fetch('http://localhost:3000/api/ideas', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(newIdea)
+        });
+
+        if (response.ok) {
+            let result = await response.json();
+            document.getElementById("investorResult").innerHTML = 
+                `<p style="color:green">✅ Saved to Database!<br>
+                📧 Matched Investor: ${result.investor}</p>`;
+            loadIdeas(); // Refresh the list
+        }
+    } catch (error) {
+        alert("Server is not running. Data not saved.");
+    }
+}
+
+// Submit partnership
+function postPartner(){
+    let title=pTitle.value||"Collaboration Idea";
+    let desc=pDesc.value||"Description not provided";
+    let skills=pSkills.value||"General Skills";
+    let type=pType.value||"General Partner";
+
+    partners.push({owner:currentUser.name,title:title,desc:desc,skills:skills,type:type});
+    localStorage.setItem("partners",JSON.stringify(partners));
+    alert("Partnership Posted Successfully!");
+}
+
+// Submit contact form
+function submitContact(){
+    let name = cName.value || "Anonymous";
+    let email = cEmail.value || "Not Provided";
+    let message = cMessage.value || "No message";
+
+    contacts.push({name:name,email:email,message:message});
+    localStorage.setItem("contacts",JSON.stringify(contacts));
+    document.getElementById("contactResult").innerHTML="<p>Thank you! Your feedback has been submitted.</p>";
+    cName.value=""; cEmail.value=""; cMessage.value="";
+}
+
+async function loadIdeas() {
+    let ideaList = document.getElementById("ideaList");
+    ideaList.innerHTML = "<p>Loading ideas from database...</p>";
+
+    try {
+        // Change this URL later to your Render URL
+        let response = await fetch('http://localhost:3000/api/ideas');
+        let ideasFromServer = await response.json();
+        
+        ideaList.innerHTML = "";
+        if (ideasFromServer.length === 0) {
+            ideaList.innerHTML = "<p>No ideas submitted yet.</p>";
+            return;
+        }
+
+        ideasFromServer.forEach(i => {
+            ideaList.innerHTML += `
+            <div class="ideaBox">
+                <h3>${i.title}</h3>
+                <p>${i.desc}</p>
+                <p><b>Founder:</b> ${i.owner}</p>
+                <p><b>Estimated Cost:</b> ${i.cost}</p>
+                <p><b>Investor:</b> ${i.investor}</p>
+                <p><b>Funding:</b> ${i.funding}</p>
+            </div>`;
+        });
+    } catch (error) {
+        ideaList.innerHTML = "<p>Error connecting to server.</p>";
+    }
+}
+</script>
+
+</body>
+</html>
